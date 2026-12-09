@@ -1,5 +1,7 @@
 package com.example.capucareapp.ui.screens
 
+import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,32 +11,54 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.example.capucareapp.R
 import com.example.capucareapp.data.model.Insumo
+import com.example.capucareapp.ui.viewmodel.IndicadoresViewModel
 import com.example.capucareapp.ui.viewmodel.InsumoViewModel
 
 @Composable
-fun MainContainerScreen(viewModel: InsumoViewModel) {
+fun MainContainerScreen(
+    viewModel: InsumoViewModel,
+    indicadoresViewModel: IndicadoresViewModel
+) {
     var tabIndex by remember { mutableIntStateOf(0) }
+    var insumoSeleccionado by remember { mutableStateOf<Insumo?>(null) }
+
+    val configuracion = LocalConfiguration.current
+    val horizontal =
+        configuracion.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                modifier = Modifier.height(
+                    if (horizontal) 76.dp else 80.dp
+                ),
+                windowInsets = WindowInsets(0.dp)
+            ) {
                 NavigationBarItem(
                     selected = tabIndex == 0,
-                    onClick = { tabIndex = 0 },
+                    onClick = {
+                        tabIndex = 0
+                        insumoSeleccionado = null
+                    },
                     icon = {
                         Text(
                             text = "＋",
-                            style = MaterialTheme.typography.headlineSmall
+                            fontSize = if (horizontal) 18.sp else 24.sp
                         )
                     },
                     label = {
-                        Text(stringResource(R.string.nav_registro))
+                        Text(
+                            stringResource(R.string.nav_registro),
+                            fontSize = if (horizontal) 10.sp else 12.sp
+                        )
                     }
                 )
 
@@ -47,11 +71,57 @@ fun MainContainerScreen(viewModel: InsumoViewModel) {
                     icon = {
                         Text(
                             text = "▤",
-                            style = MaterialTheme.typography.headlineSmall
+                            fontSize = if (horizontal) 18.sp else 24.sp
                         )
                     },
                     label = {
-                        Text(stringResource(R.string.nav_inventario))
+                        Text(
+                            stringResource(R.string.nav_inventario),
+                            fontSize = if (horizontal) 10.sp else 12.sp
+                        )
+                    }
+                )
+
+                NavigationBarItem(
+                    selected = tabIndex == 2,
+                    onClick = {
+                        indicadoresViewModel.cargarIndicadores()
+                        tabIndex = 2
+                        insumoSeleccionado = null
+                    },
+                    icon = {
+                        Text(
+                            text = "$",
+                            fontSize = if (horizontal) 18.sp else 24.sp
+                        )
+                    },
+                    label = {
+                        Text(
+                            stringResource(R.string.nav_indicadores),
+                            fontSize = if (horizontal) 10.sp else 12.sp
+                        )
+                    }
+                )
+
+                NavigationBarItem(
+                    selected = tabIndex == 3,
+                    onClick = {
+                        viewModel.cargarInventario()
+                        viewModel.cargarHistorial()
+                        tabIndex = 3
+                        insumoSeleccionado = null
+                    },
+                    icon = {
+                        Text(
+                            text = "↔",
+                            fontSize = if (horizontal) 18.sp else 24.sp
+                        )
+                    },
+                    label = {
+                        Text(
+                            stringResource(R.string.nav_historial),
+                            fontSize = if (horizontal) 10.sp else 12.sp
+                        )
                     }
                 )
             }
@@ -64,14 +134,43 @@ fun MainContainerScreen(viewModel: InsumoViewModel) {
         ) {
             when (tabIndex) {
                 0 -> RegistroInsumoScreen(viewModel = viewModel)
-                1 -> ConsultaInventarioScreen(viewModel = viewModel)
+
+                1 -> {
+                    if (insumoSeleccionado == null) {
+                        ConsultaInventarioScreen(
+                            viewModel = viewModel,
+                            onSeleccionarInsumo = { insumo ->
+                                insumoSeleccionado = insumo
+                            }
+                        )
+                    } else {
+                        DetalleInsumoScreen(
+                            insumo = insumoSeleccionado!!,
+                            viewModel = viewModel,
+                            onVolver = {
+                                insumoSeleccionado = null
+                            }
+                        )
+                    }
+                }
+
+                2 -> IndicadoresScreen(
+                    viewModel = indicadoresViewModel
+                )
+
+                3 -> HistorialScreen(
+                    viewModel = viewModel
+                )
             }
         }
     }
 }
 
 @Composable
-fun ConsultaInventarioScreen(viewModel: InsumoViewModel) {
+fun ConsultaInventarioScreen(
+    viewModel: InsumoViewModel,
+    onSeleccionarInsumo: (Insumo) -> Unit
+) {
     val totalInsumos = viewModel.listaInsumos.size
 
     val insumosCriticos = viewModel.listaInsumos.count {
@@ -161,7 +260,12 @@ fun ConsultaInventarioScreen(viewModel: InsumoViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(viewModel.listaInsumos) { insumo ->
-                    ItemInsumoCard(insumo = insumo)
+                    ItemInsumoCard(
+                        insumo = insumo,
+                        onClick = {
+                            onSeleccionarInsumo(insumo)
+                        }
+                    )
                 }
             }
         }
@@ -169,11 +273,22 @@ fun ConsultaInventarioScreen(viewModel: InsumoViewModel) {
 }
 
 @Composable
-fun ItemInsumoCard(insumo: Insumo) {
+fun ItemInsumoCard(
+    insumo: Insumo,
+    onClick: () -> Unit = {}
+) {
     val esCritico = insumo.cantidad <= insumo.minimo
 
+    val estadoTraducido = when (insumo.estado.trim().uppercase()) {
+        "ACTIVO" -> stringResource(R.string.estado_activo)
+        "INACTIVO" -> stringResource(R.string.estado_inactivo)
+        else -> insumo.estado
+    }
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = if (esCritico) {
                 Color(0xFFFFEBEE)
@@ -248,7 +363,7 @@ fun ItemInsumoCard(insumo: Insumo) {
                     text = if (esCritico) {
                         stringResource(R.string.stock_critico_estado)
                     } else {
-                        insumo.estado
+                        estadoTraducido
                     },
                     color = if (esCritico) Color.Red else Color.DarkGray,
                     style = MaterialTheme.typography.labelSmall
@@ -268,7 +383,10 @@ fun ItemInsumoCard(insumo: Insumo) {
             )
 
             Text(
-                text = stringResource(R.string.descripcion_insumo, insumo.descripcion),
+                text = stringResource(
+                    R.string.descripcion_insumo,
+                    insumo.descripcion
+                ),
                 style = MaterialTheme.typography.bodyMedium
             )
 
@@ -289,6 +407,14 @@ fun ItemInsumoCard(insumo: Insumo) {
                     insumo.minimo
                 ),
                 style = MaterialTheme.typography.bodySmall
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Toca para ver los detalles",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }
