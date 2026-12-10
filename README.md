@@ -1,6 +1,6 @@
 # CapucareApp
 
-Proyecto correspondiente a la Evaluación Parcial 4 de Desarrollo de Aplicaciones Móviles (**DSY1105**). Esta aplicación móvil nativa permite gestionar de forma ágil y centralizada el inventario, control de stock crítico, escaneo de códigos y trazabilidad de movimientos de insumos clínicos y operativos.
+Proyecto correspondiente a la Evaluación Transversal de Desarrollo de Aplicaciones Móviles (**DSY1105**). Esta aplicación móvil nativa permite gestionar de forma ágil y centralizada el inventario, control de stock crítico, escaneo de códigos y trazabilidad de movimientos de insumos clínicos y operativos.
 
 ## 1. Integrantes del Equipo
 * **Constanza Carrasco:** Backend, Base de Datos (MySQL) y Microservicios REST (Spring Boot).

@@ -49,3 +49,9 @@ build/
 .cxx
 local.properties
 >>>>>>> 50c690414e655d2660277fb6c6bad08ad8462d25
+
+*.jks
+*.keystore
+
+*.jks
+*.keystore
