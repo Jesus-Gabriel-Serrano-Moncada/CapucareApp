@@ -26,7 +26,7 @@ val localProps = Properties().apply {
 
     signingConfigs {
         create("release") {
-            storeFile = file(localProps.getProperty("RELEASE_STORE_FILE") ?: "firma_app.jks")
+            storeFile = file(localProps.getProperty("RELEASE_STORE_FILE") ?: "capucare_release.jks")
             storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD") ?: ""
             keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS") ?: ""
             keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD") ?: ""
