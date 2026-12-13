@@ -1,4 +1,3 @@
-
 package com.example.capucareapp.ui.screens
 
 import android.Manifest
@@ -6,19 +5,24 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.ContentScale
 import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import com.example.capucareapp.NotificationHelper
@@ -52,6 +56,15 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
         ActivityResultContracts.RequestPermission()
     ) { }
 
+    val galeriaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            imagenUrl = uri.toString()
+            mensajeExito = ""
+        }
+    }
+
     val errorCodigo = stringResource(R.string.error_codigo_obligatorio)
     val errorNombre = stringResource(R.string.error_nombre_obligatorio)
     val errorDuplicado = stringResource(R.string.error_codigo_duplicado)
@@ -75,9 +88,22 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
     val cantidadInvalida = cantidad.toIntOrNull() == null
     val minimoInvalido = minimo.toIntOrNull() == null
 
-    val urlInvalida = imagenUrl.isNotBlank() &&
-            !imagenUrl.trim().startsWith("https://", ignoreCase = true) &&
-            !imagenUrl.trim().startsWith("http://", ignoreCase = true)
+    val imagenTrimmed = imagenUrl.trim()
+    val esUriLocal = imagenTrimmed.startsWith("content://", ignoreCase = true) ||
+            imagenTrimmed.startsWith("file://", ignoreCase = true)
+    val esUrlHttp = imagenTrimmed.startsWith("https://", ignoreCase = true) ||
+            imagenTrimmed.startsWith("http://", ignoreCase = true)
+
+    val urlInvalida = imagenTrimmed.isNotEmpty() && !esUrlHttp && !esUriLocal
+    val mostrarVistaPrevia = esUrlHttp || esUriLocal
+
+    val hayErrorFormulario = intentoGuardar && (
+            codigoInvalido ||
+                    nombreInvalido ||
+                    cantidadInvalida ||
+                    minimoInvalido ||
+                    urlInvalida
+            )
 
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -208,7 +234,6 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Selector de estado
         Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = if (estado == "ACTIVO") {
@@ -277,6 +302,13 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
             style = MaterialTheme.typography.titleMedium
         )
 
+        OutlinedButton(
+            onClick = { galeriaLauncher.launch("image/*") },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Seleccionar desde galería")
+        }
+
         OutlinedTextField(
             value = imagenUrl,
             onValueChange = {
@@ -302,12 +334,13 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
             singleLine = true
         )
 
-        if (
-            imagenUrl.trim().startsWith("https://", ignoreCase = true) ||
-            imagenUrl.trim().startsWith("http://", ignoreCase = true)
+        AnimatedVisibility(
+            visible = mostrarVistaPrevia,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
         ) {
             AsyncImage(
-                model = imagenUrl,
+                model = imagenTrimmed,
                 contentDescription = stringResource(R.string.imagen_insumo),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -316,13 +349,11 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
             )
         }
 
-        if (intentoGuardar && (
-                    codigoInvalido ||
-                            nombreInvalido ||
-                            cantidadInvalida ||
-                            minimoInvalido ||
-                            urlInvalida
-                    )) {
+        AnimatedVisibility(
+            visible = hayErrorFormulario,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
             Text(
                 text = stringResource(R.string.validacion_campos_error),
                 color = MaterialTheme.colorScheme.error,
@@ -330,7 +361,11 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
             )
         }
 
-        if (mensajeExito.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = mensajeExito.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
             Text(
                 text = mensajeExito,
                 color = MaterialTheme.colorScheme.primary
@@ -363,7 +398,7 @@ fun RegistroInsumoScreen(viewModel: InsumoViewModel) {
                         minimo,
                         "Almacén",
                         estado,
-                        imagenUrl.trim().takeIf { it.isNotBlank() }
+                        imagenTrimmed.takeIf { it.isNotEmpty() }
                     )
 
                     mensajeExito = registroExitoso

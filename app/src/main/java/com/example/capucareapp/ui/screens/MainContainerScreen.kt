@@ -1,6 +1,8 @@
 package com.example.capucareapp.ui.screens
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -285,16 +287,32 @@ fun ItemInsumoCard(
         else -> insumo.estado
     }
 
+    val colorTarjetaAnimado by animateColorAsState(
+        targetValue = if (esCritico) {
+            Color(0xFFFFEBEE)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        animationSpec = tween(durationMillis = 350),
+        label = "colorTarjetaInsumo"
+    )
+
+    val colorIndicadorCriticoAnimado by animateColorAsState(
+        targetValue = if (esCritico) {
+            Color.Red
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(durationMillis = 350),
+        label = "colorIndicadorCritico"
+    )
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = if (esCritico) {
-                Color(0xFFFFEBEE)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            }
+            containerColor = colorTarjetaAnimado
         )
     ) {
         Column(
@@ -365,7 +383,7 @@ fun ItemInsumoCard(
                     } else {
                         estadoTraducido
                     },
-                    color = if (esCritico) Color.Red else Color.DarkGray,
+                    color = colorIndicadorCriticoAnimado,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
