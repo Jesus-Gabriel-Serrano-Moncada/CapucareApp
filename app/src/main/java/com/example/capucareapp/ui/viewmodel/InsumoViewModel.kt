@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.util.Log
 
 data class RegistroUiState(
     val errorCodigo: String? = null,
@@ -21,7 +22,9 @@ data class RegistroUiState(
     val guardadoExitoso: Boolean = false
 )
 
-class InsumoViewModel(private val repository: InsumoRepository) : ViewModel() {
+class InsumoViewModel(
+    private val repository: InsumoRepository
+) : ViewModel() {
 
     val listaInsumos = mutableStateListOf<Insumo>()
     val listaMovimientos = mutableStateListOf<Movimiento>()
@@ -32,6 +35,11 @@ class InsumoViewModel(private val repository: InsumoRepository) : ViewModel() {
     init {
         cargarInventario()
         cargarHistorial()
+
+        viewModelScope.launch {
+            repository.sincronizarInsumos()
+            cargarInventario()
+        }
     }
 
     fun cargarInventario() {
@@ -64,22 +72,45 @@ class InsumoViewModel(private val repository: InsumoRepository) : ViewModel() {
         estado: String,
         imagenUrl: String? = null
     ): Boolean {
+
         val idLimpio = id.trim()
         val nombreLimpio = nombre.trim()
         val cantNum = cantidad.toIntOrNull()
         val minNum = minimo.toIntOrNull()
 
         val errCodigo = when {
-            idLimpio.isBlank() -> "El código del insumo es obligatorio"
-            listaInsumos.any { it.id.equals(idLimpio, ignoreCase = true) } -> "Este código ya existe en el inventario"
+            idLimpio.isBlank() ->
+                "El código del insumo es obligatorio"
+
+            listaInsumos.any {
+                it.id.equals(idLimpio, ignoreCase = true)
+            } ->
+                "Este código ya existe en el inventario"
+
             else -> null
         }
 
-        val errNombre = if (nombreLimpio.isBlank()) "El nombre del insumo es obligatorio" else null
-        val errCantidad = if (cantNum == null || cantNum < 0) "Ingrese una cantidad válida (0 o mayor)" else null
-        val errMinimo = if (minNum == null || minNum < 0) "Ingrese un stock mínimo válido" else null
+        val errNombre =
+            if (nombreLimpio.isBlank()) {
+                "El nombre del insumo es obligatorio"
+            } else null
 
-        if (errCodigo != null || errNombre != null || errCantidad != null || errMinimo != null) {
+        val errCantidad =
+            if (cantNum == null || cantNum < 0) {
+                "Ingrese una cantidad válida (0 o mayor)"
+            } else null
+
+        val errMinimo =
+            if (minNum == null || minNum < 0) {
+                "Ingrese un stock mínimo válido"
+            } else null
+
+        if (
+            errCodigo != null ||
+            errNombre != null ||
+            errCantidad != null ||
+            errMinimo != null
+        ) {
             _registroState.update {
                 RegistroUiState(
                     errorCodigo = errCodigo,
@@ -89,27 +120,44 @@ class InsumoViewModel(private val repository: InsumoRepository) : ViewModel() {
                     guardadoExitoso = false
                 )
             }
+
             return false
         }
 
         val insumo = Insumo(
             id = idLimpio,
             nombre = nombreLimpio,
-            descripcion = descripcion.trim().ifBlank { "Sin descripción" },
-            categoria = categoria.trim().ifBlank { "General" },
+            descripcion = descripcion.trim().ifBlank {
+                "Sin descripción"
+            },
+            categoria = categoria.trim().ifBlank {
+                "General"
+            },
             cantidad = cantNum!!,
-            unidad = unidad.trim().ifBlank { "Unidades" },
+            unidad = unidad.trim().ifBlank {
+                "Unidades"
+            },
             minimo = minNum!!,
-            ubicacion = ubicacion.trim().ifBlank { "Bodega Central" },
+            ubicacion = ubicacion.trim().ifBlank {
+                "Bodega Central"
+            },
             estado = estado,
-            imagenUrl = imagenUrl?.trim()?.takeIf { it.isNotBlank() }
+            imagenUrl = imagenUrl?.trim()?.takeIf {
+                it.isNotBlank()
+            }
         )
 
         viewModelScope.launch {
             repository.insertarInsumo(insumo)
+            repository.enviarInsumo(insumo)
+
             cargarInventario()
-            _registroState.value = RegistroUiState(guardadoExitoso = true)
+
+            _registroState.value = RegistroUiState(
+                guardadoExitoso = true
+            )
         }
+
         return true
     }
 
@@ -120,26 +168,87 @@ class InsumoViewModel(private val repository: InsumoRepository) : ViewModel() {
         motivo: String,
         perfilResponsable: String
     ): Boolean {
+
         if (cantidad <= 0) return false
 
-        val insumoActual = listaInsumos.find { it.id == insumoId } ?: return false
-        if (tipo.uppercase() == "SALIDA" && cantidad > insumoActual.cantidad) {
+        val insumoActual = listaInsumos.find {
+            it.id == insumoId
+        } ?: return false
+
+        val tipoNormalizado = tipo.trim().uppercase()
+
+        if (tipoNormalizado !in listOf("ENTRADA", "SALIDA")) {
+            return false
+        }
+
+        if (
+            tipoNormalizado == "SALIDA" &&
+            cantidad > insumoActual.cantidad
+        ) {
             return false
         }
 
         val movimiento = Movimiento(
             insumoId = insumoId,
-            tipo = tipo,
+            codigoInsumo = insumoActual.id,
+            nombreInsumo = insumoActual.nombre,
+            tipo = tipoNormalizado,
             cantidad = cantidad,
-            motivo = motivo.trim().ifBlank { "Ajuste de inventario" },
+            motivo = motivo.trim().ifBlank {
+                "Ajuste de inventario"
+            },
             perfilResponsable = perfilResponsable
         )
 
         val registrado = repository.registrarMovimiento(movimiento)
+
         if (registrado) {
             cargarInventario()
             cargarHistorial()
+
+            viewModelScope.launch {
+                val sincronizado = repository.enviarMovimiento(movimiento)
+
+                if (sincronizado) {
+                    Log.d(
+                        "CAPUCARE_API",
+                        "Movimiento enviado al backend correctamente"
+                    )
+                } else {
+                    Log.e(
+                        "CAPUCARE_API",
+                        "El movimiento quedó guardado localmente, pero no se sincronizó"
+                    )
+                }
+            }
         }
+
         return registrado
+    }
+
+    fun eliminarInsumo(
+        codigo: String,
+        onResultado: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val eliminado = repository.eliminarInsumo(codigo)
+
+            if (eliminado) {
+                cargarInventario()
+                cargarHistorial()
+
+                Log.d(
+                    "CAPUCARE_API",
+                    "Insumo eliminado del inventario: $codigo"
+                )
+            } else {
+                Log.e(
+                    "CAPUCARE_API",
+                    "No se pudo eliminar el insumo: $codigo"
+                )
+            }
+
+            onResultado(eliminado)
+        }
     }
 }

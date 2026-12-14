@@ -173,6 +173,9 @@ fun ConsultaInventarioScreen(
     viewModel: InsumoViewModel,
     onSeleccionarInsumo: (Insumo) -> Unit
 ) {
+    var insumoAEliminar by remember { mutableStateOf<Insumo?>(null) }
+    var resultadoEliminacion by remember { mutableStateOf<Boolean?>(null) }
+
     val totalInsumos = viewModel.listaInsumos.size
 
     val insumosCriticos = viewModel.listaInsumos.count {
@@ -266,18 +269,100 @@ fun ConsultaInventarioScreen(
                         insumo = insumo,
                         onClick = {
                             onSeleccionarInsumo(insumo)
+                        },
+                        onEliminar = {
+                            insumoAEliminar = insumo
                         }
                     )
                 }
             }
         }
     }
+
+    if (insumoAEliminar != null) {
+        AlertDialog(
+            onDismissRequest = {
+                insumoAEliminar = null
+            },
+            title = {
+                Text("Eliminar insumo")
+            },
+            text = {
+                Text(
+                    "¿Estás seguro de que deseas eliminar " +
+                            "${insumoAEliminar?.nombre} del inventario? " +
+                            "Sus movimientos anteriores se conservarán en el historial."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val codigo = insumoAEliminar!!.id
+
+                        insumoAEliminar = null
+
+                        viewModel.eliminarInsumo(codigo) { eliminado ->
+                            resultadoEliminacion = eliminado
+                        }
+                    }
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        insumoAEliminar = null
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (resultadoEliminacion != null) {
+        AlertDialog(
+            onDismissRequest = {
+                resultadoEliminacion = null
+            },
+            title = {
+                Text(
+                    if (resultadoEliminacion == true) {
+                        "Insumo eliminado"
+                    } else {
+                        "No se pudo eliminar"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    if (resultadoEliminacion == true) {
+                        "El insumo fue eliminado del inventario."
+                    } else {
+                        "Ocurrió un error al eliminar el insumo. " +
+                                "Comprueba la conexión con el servidor."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        resultadoEliminacion = null
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun ItemInsumoCard(
     insumo: Insumo,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    onEliminar: () -> Unit = {}
 ) {
     val esCritico = insumo.cantidad <= insumo.minimo
 
@@ -434,6 +519,17 @@ fun ItemInsumoCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            TextButton(
+                onClick = onEliminar,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text("Eliminar insumo")
+            }
         }
     }
 }

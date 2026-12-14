@@ -11,7 +11,7 @@ import com.example.capucareapp.data.model.Movimiento
 
 @Database(
     entities = [Insumo::class, Movimiento::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +31,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE movimientos ADD COLUMN codigoInsumo TEXT NOT NULL DEFAULT ''"
+                )
+
+                db.execSQL(
+                    "ALTER TABLE movimientos ADD COLUMN nombreInsumo TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -38,8 +50,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "cappucare_database"
                 )
-                    .addMigrations(MIGRATION_2_3)
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .allowMainThreadQueries()
                     .build()
 

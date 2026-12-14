@@ -72,9 +72,18 @@ fun MovimientoCard(
     movimiento: Movimiento,
     insumos: List<Insumo>
 ) {
-    val nombreInsumo = insumos.find {
+    val insumoActual = insumos.find {
         it.id == movimiento.insumoId
-    }?.nombre ?: movimiento.insumoId
+    }
+
+    val nombreInsumo = movimiento.nombreInsumo
+        .takeIf { it.isNotBlank() }
+        ?: insumoActual?.nombre
+        ?: movimiento.insumoId
+
+    val codigoInsumo = movimiento.codigoInsumo
+        .takeIf { it.isNotBlank() }
+        ?: movimiento.insumoId
 
     val esEntrada = movimiento.tipo.uppercase() == "ENTRADA"
 
@@ -101,10 +110,24 @@ fun MovimientoCard(
             )
 
             Text(
+                text = stringResource(
+                    R.string.codigo,
+                    codigoInsumo
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Text(
                 text = if (esEntrada) {
-                    stringResource(R.string.historial_entrada, movimiento.cantidad)
+                    stringResource(
+                        R.string.historial_entrada,
+                        movimiento.cantidad
+                    )
                 } else {
-                    stringResource(R.string.historial_salida, movimiento.cantidad)
+                    stringResource(
+                        R.string.historial_salida,
+                        movimiento.cantidad
+                    )
                 },
                 color = if (esEntrada) {
                     Color(0xFF2E7D32)

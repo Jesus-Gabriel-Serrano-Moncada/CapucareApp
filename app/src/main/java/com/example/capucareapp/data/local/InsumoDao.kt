@@ -23,6 +23,34 @@ interface InsumoDao {
     @Query("UPDATE insumos SET cantidad = :cantidad WHERE id = :id")
     fun actualizarCantidad(id: String, cantidad: Int)
 
+    @Query("""
+        UPDATE movimientos
+        SET codigoInsumo = :codigo,
+            nombreInsumo = :nombre
+        WHERE insumoId = :id
+    """)
+    fun actualizarIdentificacionMovimientos(
+        id: String,
+        codigo: String,
+        nombre: String
+    )
+
+    @Query("DELETE FROM insumos WHERE id = :id")
+    fun eliminarInsumoPorId(id: String)
+
+    @Transaction
+    fun eliminarInsumo(id: String) {
+        val insumo = obtenerInsumoPorId(id) ?: return
+
+        actualizarIdentificacionMovimientos(
+            id = id,
+            codigo = insumo.id,
+            nombre = insumo.nombre
+        )
+
+        eliminarInsumoPorId(id)
+    }
+
     @Insert
     fun registrarMovimiento(movimiento: Movimiento)
 
@@ -60,7 +88,13 @@ interface InsumoDao {
         }
 
         actualizarCantidad(insumo.id, nuevaCantidad)
-        registrarMovimiento(movimiento)
+
+        val movimientoConDatos = movimiento.copy(
+            codigoInsumo = insumo.id,
+            nombreInsumo = insumo.nombre
+        )
+
+        registrarMovimiento(movimientoConDatos)
 
         return true
     }

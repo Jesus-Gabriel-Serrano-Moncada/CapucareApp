@@ -7,19 +7,26 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    private const val BASE_URL = "https://10.208.143.3:8080/"
+    private const val BASE_URL = "http://127.0.0.1:8080/"
 
     private val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    // Instancia única (Singleton) de Retrofit
     val instance: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create()) // Conversor de JSON a objetos Kotlin
+            .addConverterFactory(GsonConverterFactory.create())
             .build()
+    }
+
+    val api: InsumoApiService by lazy {
+        instance.create(InsumoApiService::class.java)
+    }
+
+    val movimientoApi: MovimientoApiService by lazy {
+        instance.create(MovimientoApiService::class.java)
     }
 }

@@ -7,6 +7,8 @@ import androidx.room.PrimaryKey
 data class Movimiento(
     @PrimaryKey(autoGenerate = true) val idMovimiento: Int = 0,
     val insumoId: String,
+    val codigoInsumo: String = "",
+    val nombreInsumo: String = "",
     val fecha: Long = System.currentTimeMillis(),
     val tipo: String,
     val cantidad: Int,
